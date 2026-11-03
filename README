@@ -1,0 +1,183 @@
+Entregable #3: Selección de líder entre servidores
+
+Para esta entrega he reutilizado el proyecto del entregable 1, por la facilidad que aporta usar netcat para comunicarse entre servidores. Al plantear el problema pensé en comenzar estableciendo un valor como Heartbeat, 
+que indica cada cuánto tiempo se revisa si el líder sigue vivo o no. Para asegurarse de que hay cierta diferencia entre las consultas, existe un Timer al que se le suma un valor aleatorio al momento de iniciarlo. 
+En caso de preguntar si el servidor líder sigue conectado y que no sea el caso (o de que no exista un líder aún), el primer servidor en preguntar realizaría una petición de liderazgo. 
+Para poder pasar a ser líder se requieren 4 o más votos positivos, debido a que tenemos en cuenta al servidor que no podrá contestar durante el tiempo que esté desconectado debido al timeout. 
+De esta forma, sabemos que cuando un servidor haya vuelto del timeout se pensará que él sigue siendo el líder, pero este fallo de consenso no dura demasiado, ya que todos los servidores reciben un mensaje Heartbeat 
+del nuevo líder que sobrescribirá la variable self.lider del anterior líder por el ID del nuevo. 
+
+Podría ocurrir que el anterior líder vuelva y envíe su heartbeat, pero no sería un problema, ya que al recibir un mensaje de rechazo por parte de cualquiera de los otros servidores recibiría el ID del nuevo líder 
+y lo asignaría a su propio self.lider. De esta forma, se alcanza el consenso a pesar de que cada nodo gestiona una variable local independiente para almacenar quién es el jefe. Esto se acerca más a un caso real 
+donde no existe memoria compartida y los servidores deben sincronizar sus valores exclusivamente mediante el paso de mensajes, siendo tolerantes a escenarios donde un nodo puede quedar completamente aislado de la red. 
+
+Por último, utilizando IA como soporte se hizo un programa que serviría en esencia de Proxy para consultar quién es el líder y, seguido de eso, conectar con el servidor líder para que distribuya solicitudes entre los 
+demás servidores.
+
+Caso de prueba:
+
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable3$ sudo docker compose build --no-cache && sudo docker compose up -d
+Compose can now delegate builds to bake for better performance.
+ To do so, set COMPOSE_BAKE=true.
+[+] Building 8.6s (37/41)                                                                                                                                                    docker:default
+ => [servidor1 internal] load build definition from Dockerfile                                                                                                                         0.0s
+ => => transferring dockerfile: 192B                                                                                                                                                   0.0s
+ => [servidor4 internal] load build definition from Dockerfile                                                                                                                         0.1s
+ => => transferring dockerfile: 192B                                                                                                                                                   0.0s
+ => [servidor2 internal] load build definition from Dockerfile                                                                                                                         0.2s
+ => => transferring dockerfile: 192B                                                                                                                                                   0.0s
+ => [cliente internal] load build definition from Dockerfile                                                                                                                           0.1s
+ => => transferring dockerfile: 259B                                                                                                                                                   0.0s
+ => [servidor5 internal] load build definition from Dockerfile                                                                                                                         0.1s
+ => => transferring dockerfile: 192B                                                                                                                                                   0.0s
+ => [servidor3 internal] load build definition from Dockerfile                                                                                                                         0.1s
+ => => transferring dockerfile: 192B                                                                                                                                                   0.0s
+ => [servidor2 internal] load metadata for docker.io/library/python:3.12-slim                                                                                                          1.3s
+ => [servidor1 internal] load .dockerignore                                                                                                                                            0.0s
+ => => transferring context: 2B                                                                                                                                                        0.0s
+ => [servidor2 internal] load .dockerignore                                                                                                                                            0.1s
+ => => transferring context: 2B                                                                                                                                                        0.0s
+ => [servidor3 internal] load .dockerignore                                                                                                                                            0.1s
+ => => transferring context: 2B                                                                                                                                                        0.0s
+ => [cliente internal] load .dockerignore                                                                                                                                              0.1s
+ => => transferring context: 2B                                                                                                                                                        0.0s
+ => [servidor5 internal] load .dockerignore                                                                                                                                            0.0s
+ => => transferring context: 2B                                                                                                                                                        0.0s
+ => [servidor4 internal] load .dockerignore                                                                                                                                            0.0s
+ => => transferring context: 2B                                                                                                                                                        0.0s
+ => [servidor2 1/3] FROM docker.io/library/python:3.12-slim@sha256:b18b261e1b4974b4f321451ad5251ded85abb22c2b8b262da527dda1d031ab30                                                    0.0s
+ => [servidor1 internal] load build context                                                                                                                                            0.1s
+ => => transferring context: 75B                                                                                                                                                       0.0s
+ => CACHED [servidor2 2/3] WORKDIR /app                                                                                                                                                0.0s
+ => [servidor4 internal] load build context                                                                                                                                            0.1s
+ => => transferring context: 75B                                                                                                                                                       0.0s
+ => [servidor3 internal] load build context                                                                                                                                            0.1s
+ => => transferring context: 75B                                                                                                                                                       0.0s
+ => [servidor5 internal] load build context                                                                                                                                            0.1s
+ => => transferring context: 75B                                                                                                                                                       0.0s
+ => [cliente 3/5] RUN apt-get update     && apt-get install -y --no-install-recommends bash     && rm -rf /var/lib/apt/lists/*                                                         6.8s
+ => [cliente internal] load build context                                                                                                                                              0.1s
+ => => transferring context: 2.16kB                                                                                                                                                    0.0s
+ => [servidor2 internal] load build context                                                                                                                                            0.1s
+ => => transferring context: 75B                                                                                                                                                       0.0s
+ => [servidor5 3/3] COPY calculatorServer.py calculadora.py ./                                                                                                                         0.2s
+ => [servidor5] exporting to image                                                                                                                                                     0.1s
+ => => exporting layers                                                                                                                                                                0.0s
+ => => writing image sha256:b147cc9d1f0ac3d947d9ab1fc544347b44fbfb1bce01868b8f6954bb0ce931f4                                                                                           0.0s
+ => => naming to docker.io/library/img-servidor                                                                                                                                        0.0s
+ => [servidor4] exporting to image                                                                                                                                                     0.1s
+ => => exporting layers                                                                                                                                                                0.0s
+ => => writing image sha256:cb9e31a304003d3e89878f98bc18d747aa299922f1a6d13afbb75d7ae7d19b89                                                                                           0.0s
+ => => naming to docker.io/library/img-servidor                                                                                                                                        0.0s
+ => [servidor1] exporting to image                                                                                                                                                     0.1s
+ => => exporting layers                                                                                                                                                                0.0s
+ => => writing image sha256:1c9fc6411e3fa4cc40067f549382493389ea161c69f3fe1d7315c14e7fd74c78                                                                                           0.0s
+ => => naming to docker.io/library/img-servidor                                                                                                                                        0.0s
+ => [servidor2] exporting to image                                                                                                                                                     0.2s
+ => => exporting layers                                                                                                                                                                0.0s
+ => => writing image sha256:3778532d6d8dc6ec141f733e873bc9c38984b002196b931a07435d8dc151110f                                                                                           0.0s
+ => => naming to docker.io/library/img-servidor                                                                                                                                        0.0s
+ => [servidor3] exporting to image                                                                                                                                                     0.2s
+ => => exporting layers                                                                                                                                                                0.0s
+ => => writing image sha256:4e3c796c0e98c1be265eba770d6541a29de391ec6c9589c4ee66e2524f3ad942                                                                                           0.0s
+ => => naming to docker.io/library/img-servidor                                                                                                                                        0.0s
+ => [servidor5] resolving provenance for metadata file                                                                                                                                 0.1s
+ => [servidor1] resolving provenance for metadata file                                                                                                                                 0.1s
+ => [servidor4] resolving provenance for metadata file                                                                                                                                 0.1s
+ => [servidor2] resolving provenance for metadata file                                                                                                                                 0.0s
+ => [servidor3] resolving provenance for metadata file                                                                                                                                 0.0s
+ => [cliente 4/5] COPY consulta.py ./                                                                                                                                                  0.1s
+ => [cliente 5/5] COPY .bashrc /root/.bashrc                                                                                                                                           0.1s
+ => [cliente] exporting to image                                                                                                                                                       0.1s
+ => => exporting layers                                                                                                                                                                0.1s
+ => => writing image sha256:ef2071a10bdabec0d9adc3c7b541dfc709c1880ad032ab6d4f1e66c93c680386                                                                                           0.0s
+ => => naming to docker.io/library/img_cliente                                                                                                                                         0.0s
+ => [cliente] resolving provenance for metadata file                                                                                                                                   0.0s
+[+] Building 6/6
+ ✔ cliente    Built                                                                                                                                                                    0.0s 
+ ✔ servidor1  Built                                                                                                                                                                    0.0s 
+ ✔ servidor2  Built                                                                                                                                                                    0.0s 
+ ✔ servidor3  Built                                                                                                                                                                    0.0s 
+ ✔ servidor4  Built                                                                                                                                                                    0.0s 
+ ✔ servidor5  Built                                                                                                                                                                    0.0s 
+[+] Running 7/7
+ ✔ Network entregable3_net-service  Created                                                                                                                                            0.1s 
+ ✔ Container mi_servidor1           Started                                                                                                                                            1.3s 
+ ✔ Container mi_servidor4           Started                                                                                                                                            1.0s 
+ ✔ Container mi_servidor2           Started                                                                                                                                            0.9s 
+ ✔ Container mi_servidor3           Started                                                                                                                                            1.2s 
+ ✔ Container mi_servidor5           Started                                                                                                                                            1.1s 
+ ✔ Container mi_cliente             Started                                                                                                                                            0.8s 
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable3$ sudo docker exec -it mi_cliente /bin/bash
+Escribe operaciones como '+ 2 5'. Pulsa Ctrl+D para salir.
++ 2 5
+7
+* 3 3
+9
+root@a0bf7c7be1c5:/app# exit
+exit
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable3$ sudo docker logs mi_servidor1
+2026-11-03 18:28:40.780405 [Info] Iniciando servidor servidor1 en 0.0.0.0:5080
+2026-11-03 18:29:28.845081 [Info] Lider servidor4 no responde. Iniciando propuesta de liderazgo.
+2026-11-03 18:29:28.845197 [Info] Propuesta de liderazgo desde servidor1
+2026-11-03 18:29:28.861692 [Info] Liderazgo aceptado por 5082
+2026-11-03 18:29:28.861830 [Info] Liderazgo aceptado por 5083
+2026-11-03 18:29:28.862662 [Info] Liderazgo aceptado por 5081
+2026-11-03 18:29:28.865649 [Info] Liderazgo aceptado por 5084
+2026-11-03 18:30:52.945716 [Info] Lider servidor2 no responde. Iniciando propuesta de liderazgo.
+2026-11-03 18:30:52.945919 [Info] Propuesta de liderazgo desde servidor1
+2026-11-03 18:30:52.948851 [Info] Liderazgo rechazado por 5082
+2026-11-03 18:30:52.949248 [Info] Liderazgo aceptado por 5081
+2026-11-03 18:30:52.949941 [Info] Liderazgo aceptado por 5083
+2026-11-03 18:30:52.950719 [Info] Liderazgo rechazado por 5084
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable3$ sudo docker logs mi_servidor2
+2026-11-03 18:28:40.420154 [Info] Iniciando servidor servidor2 en 0.0.0.0:5081
+2026-11-03 18:29:28.846439 [Info] Lider servidor4 no responde. Iniciando propuesta de liderazgo.
+2026-11-03 18:29:28.848584 [Info] Propuesta de liderazgo desde servidor2
+2026-11-03 18:29:28.864498 [Info] Liderazgo rechazado por 5082
+2026-11-03 18:29:28.864715 [Info] Liderazgo aceptado por 5080
+2026-11-03 18:29:28.865215 [Info] Liderazgo rechazado por 5083
+2026-11-03 18:29:28.866532 [Info] Liderazgo rechazado por 5084
+2026-11-03 18:30:11.913015 [Info] Lider servidor1 no responde. Iniciando propuesta de liderazgo.
+2026-11-03 18:30:11.913055 [Info] Propuesta de liderazgo desde servidor2
+2026-11-03 18:30:11.916602 [Info] Liderazgo aceptado por 5082
+2026-11-03 18:30:11.917251 [Info] Liderazgo aceptado por 5083
+2026-11-03 18:30:11.917305 [Info] Liderazgo aceptado por 5080
+2026-11-03 18:30:11.918183 [Info] Liderazgo aceptado por 5084
+2026-11-03 18:30:44.038963 [Info] Conexiones activas: 1
+2026-11-03 18:30:44.039044 [Info] Operacion Completada. * 3 3 --> 9
+2026-11-03 18:30:44.039093 [Info] Conexiones activas: 0
+2026-11-03 18:31:11.938307 [Info] Lider servidor1 no responde. Iniciando propuesta de liderazgo.
+2026-11-03 18:31:11.938386 [Info] Propuesta de liderazgo desde servidor2
+2026-11-03 18:31:11.941783 [Info] Liderazgo rechazado por 5080
+2026-11-03 18:31:11.941938 [Info] Liderazgo rechazado por 5082
+2026-11-03 18:31:11.941947 [Info] Liderazgo rechazado por 5084
+2026-11-03 18:31:11.941958 [Info] Liderazgo rechazado por 5083
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable3$ sudo docker logs mi_servidor3
+2026-11-03 18:28:40.704413 [Info] Iniciando servidor servidor3 en 0.0.0.0:5082
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable3$ sudo docker logs mi_servidor4
+2026-11-03 18:28:40.511606 [Info] Iniciando servidor servidor4 en 0.0.0.0:5083
+2026-11-03 18:28:45.511489 [Info] Propuesta de liderazgo desde servidor4
+2026-11-03 18:28:45.524437 [Info] Liderazgo aceptado por 5084
+2026-11-03 18:28:45.525037 [Info] Liderazgo aceptado por 5080
+2026-11-03 18:28:45.525087 [Info] Liderazgo aceptado por 5081
+2026-11-03 18:28:45.526096 [Info] Liderazgo aceptado por 5082
+2026-11-03 18:30:52.943610 [Info] Lider servidor2 no responde. Iniciando propuesta de liderazgo.
+2026-11-03 18:30:52.943655 [Info] Propuesta de liderazgo desde servidor4
+2026-11-03 18:30:52.946679 [Info] Liderazgo aceptado por 5080
+2026-11-03 18:30:52.947286 [Info] Liderazgo aceptado por 5082
+2026-11-03 18:30:52.948131 [Info] Liderazgo aceptado por 5084
+2026-11-03 18:30:52.949976 [Info] Liderazgo rechazado por 5081
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable3$ sudo docker logs mi_servidor5
+2026-11-03 18:28:40.595017 [Info] Iniciando servidor servidor5 en 0.0.0.0:5084
+2026-11-03 18:29:28.850704 [Info] Lider servidor4 no responde. Iniciando propuesta de liderazgo.
+2026-11-03 18:29:28.850832 [Info] Propuesta de liderazgo desde servidor5
+2026-11-03 18:29:28.869834 [Info] Liderazgo rechazado por 5082
+2026-11-03 18:29:28.870537 [Info] Liderazgo rechazado por 5080
+2026-11-03 18:29:28.871203 [Info] Liderazgo rechazado por 5081
+2026-11-03 18:29:28.871321 [Info] Liderazgo rechazado por 5083
+2026-11-03 18:30:37.836314 [Info] Conexiones activas: 1
+2026-11-03 18:30:37.836470 [Info] Operacion Completada. + 2 5 --> 7
+2026-11-03 18:30:37.836551 [Info] Conexiones activas: 0
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable3$ 
+

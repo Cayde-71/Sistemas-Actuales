@@ -1,0 +1,71 @@
+services:
+  servidor1:
+    image: img-servidor
+    build: ./Calculadora
+    container_name: mi_servidor1
+    environment:
+      SERVER_ID: servidor1
+      SERVER_PORT: "5080"
+    ports:
+      - "5080"
+    networks:
+      - net-service
+
+  servidor2:
+    image: img-servidor
+    build: ./Calculadora
+    container_name: mi_servidor2
+    environment:
+      SERVER_ID: servidor2
+      SERVER_PORT: "5081"
+    ports:
+      - "5081"
+    networks:
+      - net-service
+  
+  servidor3:
+    image: img-servidor
+    build: ./Calculadora
+    container_name: mi_servidor3
+    environment:
+      SERVER_ID: servidor3
+      SERVER_PORT: "5082"
+    ports:
+      - "5082"
+    networks:
+      - net-service
+
+  servidor4:
+    image: img-servidor
+    build: ./Calculadora
+    container_name: mi_servidor4
+    environment:
+      SERVER_ID: servidor4
+      SERVER_PORT: "5083"
+    ports:
+      - "5083"
+    networks:
+      - net-service
+
+  servidor5:
+    image: img-servidor
+    build: ./Calculadora
+    container_name: mi_servidor5
+    environment:
+      SERVER_ID: servidor5
+      SERVER_PORT: "5084"
+    ports:
+      - "5084"
+    networks:
+      - net-service
+
+  cliente:
+    image: img_cliente
+    build: ./Cliente
+    container_name: mi_cliente
+    networks:
+      - net-service
+
+networks:
+  net-service:
+    driver: bridge
