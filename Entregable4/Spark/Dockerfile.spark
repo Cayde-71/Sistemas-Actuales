@@ -1,0 +1,26 @@
+FROM ubuntu:24.04
+
+ARG SPARK_VERSION=4.2.1
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        openjdk-17-jdk-headless \
+        nano \
+        python3 \
+        wget \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN wget -q "https://dlcdn.apache.org/spark/spark-${SPARK_VERSION}/spark-${SPARK_VERSION}-bin-hadoop3.tgz" \
+        -O /tmp/spark.tgz \
+    && mkdir -p /opt/spark \
+    && tar -xzf /tmp/spark.tgz --strip-components=1 -C /opt/spark \
+    && rm /tmp/spark.tgz
+
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ENV SPARK_HOME=/opt/spark
+ENV PATH="${SPARK_HOME}/bin:${SPARK_HOME}/sbin:${PATH}"
+
+WORKDIR /workspace

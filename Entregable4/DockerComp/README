@@ -1,0 +1,141 @@
+Entrega #4: Ozone, Spark y RDD
+
+Conversaciones con copilot: 
+
+No me deja asignarle debido a que no encuentra el servidor remoto(aunque en teoria es un localhost). #attachment:Pasted text #1
+
+1 week
+11/28/2026, 3:36 PM
+Read skill python-fact-grounded-coding
+
+Voy a revisar el mensaje de error y el código del proyecto que configura esa conexión para identificar por qué intenta resolver un servidor remoto en vez de localhost.
+
+Por lo que muestran los adjuntos, no parece que falte el servidor remoto: aparecen dos problemas distintos.
+
+Para conectarte a Jupyter desde el equipo anfitrión, usa http://localhost:8888. La dirección http://notebook:8888 solo se resuelve dentro de la red de Docker. En los registros Jupyter indica que está escuchando en el puerto 8888, pero también aparecen cookies caducadas (403) y un kernel antiguo inexistente (404). Prueba a abrir la URL actual con el token que muestra el registro, o borra las cookies de localhost:8888 y vuelve a iniciar el kernel.
+
+Al ejecutar la celda que copia el archivo, el error real es SCM_IN_SAFE_MODE ... SafeModePrecheck failed for allocateBlock. Eso significa que Ozone recibió la petición, pero todavía no permite escribir porque sigue en modo seguro. En el notebook, spark://master:7077 y ofs://om son los nombres de los servicios Docker; desde dentro del contenedor, localhost apuntaría al propio contenedor, no al host ni a los otros servicios. La configuración está en docker-compose.yml y la celda que falla en RDD.ipynb.
+
+Desde la carpeta DockerComp, revisa que los tres DataNodes estén activos y mira sus registros:
+
+
+Cuando los DataNodes estén registrados y Ozone haya salido del modo seguro, vuelve a ejecutar la copia. Cambiar ofs://om por localhost no resolvería ese error.
+
+Los logs: #attachment:Pasted text #1
+
+1 week
+11/28/2026, 3:38 PM
+He revisado el adjunto: no contiene los logs de Docker, sino el error de la celda del notebook. Ese error confirma que la petición sí llega a Ozone: falla al crear el archivo porque Ozone está en modo seguro (SCM_IN_SAFE_MODE), no porque no encuentre om.
+
+Para ver por qué Ozone sigue en ese estado, ejecuta desde la carpeta DockerComp:
+
+
+Pásame esa salida, especialmente los mensajes de scm y de los DataNodes. Mientras tanto, no cambies ofs://om por localhost: om es el nombre correcto dentro de la red de Docker; localhost apuntaría al propio contenedor.
+
+NAME                     IMAGE                COMMAND                  SERVICE     CREATED          STATUS         PORTS
+dockercomp-datanode1-1   apache/ozone:1.4.1   "/usr/local/bin/dumb…"   datanode1   42 minutes ago   Up 7 minutes   0.0.0.0:32768->9862/tcp, [::]:32768->9862/tcp
+dockercomp-datanode2-1   apache/ozone:1.4.1   "/usr/local/bin/dumb…"   datanode2   42 minutes ago   Up 7 minutes   0.0.0.0:32769->9863/tcp, [::]:32769->9863/tcp
+dockercomp-datanode3-1   apache/ozone:1.4.1   "/usr/local/bin/dumb…"   datanode3   42 minutes ago   Up 7 minutes   0.0.0.0:32770->9864/tcp, [::]:32770->9864/tcp
+dockercomp-master-1      spark-lab:3.5.7      "/opt/spark/bin/spar…"   master      42 minutes ago   Up 8 minutes   0.0.0.0:7077->7077/tcp, [::]:7077->7077/tcp, 0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp, 0.0.0.0:9090->4040/tcp, [::]:9090->4040/tcp
+dockercomp-notebook-1    spark-lab:3.5.7      "jupyter-notebook --…"   notebook    42 minutes ago   Up 7 minutes   0.0.0.0:8888->8888/tcp, [::]:8888->8888/tcp
+dockercomp-worker1-1     spark-lab:3.5.7      "/opt/spark/bin/spar…"   worker1     42 minutes ago   Up 7 minutes   
+dockercomp-worker2-1     spark-lab:3.5.7      "/opt/spark/bin/spar…"   worker2     42 minutes ago   Up 7 minutes   
+ozone-om                 apache/ozone:1.4.1   "/usr/local/bin/dumb…"   om          42 minutes ago   Up 7 minutes   0.0.0.0:9874->9874/tcp, [::]:9874->9874/tcp
+ozone-recon              apache/ozone:1.4.1   "/usr/local/bin/dumb…"   recon       42 minutes ago   Up 7 minutes   0.0.0.0:9888->9888/tcp, [::]:9888->9888/tcp
+ozone-scm                apache/ozone:1.4.1   "/usr/local/bin/dumb…"   scm         42 minutes ago   Up 8 minutes   0.0.0.0:9876->9876/tcp, [::]:9876->9876/tcp
+
+#attachment:Pasted text #1
+
+El estado muestra los tres DataNodes arriba. Ahora revisaré sus registros junto con los del SCM para ver por qué Ozone aún rechaza escrituras en modo seguro.
+
+No es ese el problema ahora, he intentado seleccionar el kernel y no me detecta nada
+
+Tienes razón; confundí el error de escritura en Ozone con el problema de selección del kernel.
+
+En los registros de Jupyter que compartiste antes aparecen cookies caducadas, respuestas 403 al consultar /api/kernels y /api/kernelspecs, y un 404 para un kernel anterior. Con esos errores, VS Code no puede obtener la lista de kernels del servidor.
+
+Prueba a reconectar con la URL y el token actuales:
+
+Obtén el token con docker compose logs --tail=30 notebook, desde DockerComp.
+En VS Code, ejecuta Jupyter: Specify Jupyter Server for Connections y selecciona Existing. Usa http://localhost:8888/?token=TOKEN_ACTUAL —no http://notebook:8888, que solo se resuelve dentro de Docker—.
+Recarga la ventana y vuelve a seleccionar el kernel. Si lo estás haciendo desde el navegador, borra las cookies de localhost:8888 y vuelve a entrar con ese enlace.
+Si conecta al servidor pero sigue sin mostrar kernels, ejecuta docker compose exec notebook jupyter kernelspec list y pásame la salida: así veremos si el contenedor tiene registrado el kernel de Python.
+
+Ahora si el problema es el safe mode. Le añadi espacio a la virtual box, unos 60 GB a si que respecto a antes deberia tener espacio suficiente para sus copias de seguridad de cada node
+
+Añadir 60 GB **no parece resolver este error en particular**. Los registros que compartiste no señalan falta de espacio: indican que el SCM sigue en modo seguro porque cuenta **0 pipelines con reportes de DataNodes** (necesita 3) y **0 pipelines saludables** (necesita al menos 1). Aunque los contenedores estén activos y los DataNodes se hayan registrado, SCM todavía no los considera listos para escribir. También se ven timeouts durante el arranque de los DataNodes.
+
+Comprueba el estado actual —los registros anteriores eran del arranque— ejecutando desde `DockerComp`:
+
+```bash
+docker compose exec scm ozone admin safemode --help
+docker compose exec scm ozone admin pipeline --help
+docker compose logs --since=10m scm datanode1 datanode2 datanode3
+```
+
+Pásame esas salidas, en especial las líneas sobre `safe mode`, `pipeline`, `report`, `timeout` o `exception`. Así distinguimos si SCM continúa sin recibir los reportes o si ya salió del modo seguro. No borres los volúmenes de Docker: podrías perder los metadatos de Ozone.
+
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable4/DockerComp$ sudo docker compose exec scm ozone admin safemode --help
+Usage: ozone admin safemode [-hV] [COMMAND]
+Safe mode specific operations
+  -h, --help      Show this help message and exit.
+  -V, --version   Print version information and exit.
+Commands:
+  status  Check if SCM is in safe mode
+  exit    Force SCM out of safe mode
+  wait    Wait until the scm is out from the safe mode.
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable4/DockerComp$ sudo docker compose exec scm ozone admin pipline --he
+lp
+Usage: ozone admin [-hV] [--verbose] [-conf=<configurationPath>]
+                   [-D=<String=String>]... [COMMAND]
+Developer tools for Ozone Admin operations
+      -conf=<configurationPath>
+
+  -D, --set=<String=String>
+
+  -h, --help      Show this help message and exit.
+  -V, --version   Print version information and exit.
+      --verbose   More verbose output. Show the stack trace of the errors.
+Commands:
+  containerbalancer   ContainerBalancer specific operations
+  replicationmanager  ReplicationManager specific operations
+  safemode            Safe mode specific operations
+  printTopology       Print a tree of the network topology as reported by SCM
+  cert                Certificate related operations
+  container           Container specific operations
+  datanode            Datanode specific operations
+  pipeline            Pipeline specific operations
+  namespace           Namespace Summary specific admin operations
+  om                  Ozone Manager specific admin operations
+  reconfig            Dynamically reconfigure server without restarting it
+  scm                 Ozone Storage Container Manager specific admin operations
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable4/DockerComp$ docker compose logs --since=10m scm datanode1 datanode2 datanode3
+permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock: Get "http://%2Fvar%2Frun%2Fdocker.sock/v1.49/containers/json?all=1&filters=%7B%22label%22%3A%7B%22com.docker.compose.config-hash%22%3Atrue%2C%22com.docker.compose.oneoff%3DFalse%22%3Atrue%2C%22com.docker.compose.project%3Ddockercomp%22%3Atrue%7D%7D": dial unix /var/run/docker.sock: connect: permission denied
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable4/DockerComp$ sudo docker compose logs --since=10m scm datanode1 da
+tanode2 datanode3
+cayde@cayde-VirtualBox:~/Documentos/SistemasActuales/Proyectos/Entregables/Entregable4/DockerComp$
+
+
+----AQUI TERMINAN LAS CONVERSACIONES----
+
+Dejo estas conversaciones hasta aqui porque no me esta dejando copiarlas todas a la vez y estoy copiando y pegando conversaciones de una en una. Me habria gustado colocar otras conversaciones que tuve para aportar más al requisito de compartir nuestras conversaciones con IA pero por algun motivo visual studio borra las conversaciones con un par de semanas sin preguntar porque un dia note que me faltaban conversaciones. Crei que me devolveria las conversaciones anteriores si volvia a abrir el proyecto desde la misma carpeta que la última vez con "Open Folder" pero no paso. Por eso solo tengo conversaciones de la fase de prueba y no del desarrollo. En este documento comentare los problemas que he tenido y los distintos usos que les he dado copilot como se ha visto en la correción de errores. Si existe alguna consulta sobre las conversaciones que no he podido recuperar porfavor contactame a traves del aula virtual y asi podre responder lo que recuerde de dichas consultas.
+
+Decisiones
+
+Se intento el uso de los 3 nodos en Ozone y Spark. Ozone con sus 3 datanodes los cuales contienen cada uno una copia de los datos. Spark con su master y dos workers. Para poder ejecutar RDD se ha utilizado el formato de notebook, el cual ha dado muchos problemas para seleccionar kernel. Por algun motivo, han existido ocasiones donde se ha dejado el proyecto en un estado funcional y al volver dias más tarde, a pesar de que se volviera a levantar el cluster(con compose up) colocara la contraseña(el token que se obtiene al mirar logs en "docker logs dockercomp-notebook-1"). Se han realizado comprobaciones como entrar en "http://localhost:8888/tree" a traves del navegador para revisar si jupyter sigue accesible y, como no se ha encontrado problema, el motivo de todos estos fallos esporadicos sigue siendo desconocido y han ocupado la mayor parte del tiempo dedicado a este proyecto llegando incluso a ser literalmente la mitad del tiempo invertido. Dias antes de la entrega se ha notado que a pesar de que te sugiere dos opciones solo se resuelve la dirección comenzada por 127.0.0.1 a pesar de que ambos van seguidos del puerto 8888 que es el que se esta leyendo en notebook.
+
+Para obtener los datos necesarios para el ejercicio se ejecuto goodreads y los nuevos datos falsos se pueden consultar en la carpeta fakedata. Solo se ha hecho uso de revies.csv porque se ha considerado que en este archivo estaban todas las relaciones necesarias para responder a cada una de las preguntas.
+
+Uno de los mayores retos ha sido el uso de rutas para guardar información a traves de Ozone. En este caso el uso de copilot ha sido imprescindible para familiarizarse con las rutas del propio om. Más tarde, en base a comprobaciones de errores me di cuenta de que se podia acceder a traves de navegador para hacerse una idea del sistema de carpetas.
+
+Dentro del notebook, en la primera celda se obtiene el grafo entre autores y revisores. Las siguientes celdas resuelven cada una de las preguntas de una en una mediante filtros, ordenaciones por clave y mappings.
+
+Otro problema surgido durante este proyecto ha sido el safe_mode de Ozone, desactivarlo a mano parece una de las soluciones más solidas encontradas hasta el momento para resolver los problemas que da. Fue especialmente problematico porque en vez de detener la ejecución al instante y han habido casos donde dura 10 minutos seguidos y luego sale el error.
+
+Se ha utilizado copilot para revisar las 300 reseñas y 300 autores distintos, se ha encontrado que efectivamente, la pregunta número 3, no salen recomendacinoes porque no hay ninhún autor asociado a más de un usuario.
+
+He mantenido los archivos de resultados ya que me parecia interesante tener a mano el grafo calculado pero realmente el notebook lo esta guardando en Ozone como se puede comprobar.
+
+Por último, luego de revisar conversaciones de copilot encontre algunos prompts que use a mitad de desarrollo para que me explicara mejor como debia utilizar Ozone desde el notebook.
+
+Prompt Inicial de la conversación: "Tengo que colocar reviews.csv en Ozone, luego consultar reviews desde Ozone y por último guardar los resultados en Ozone(ya que ahora mismo esta preparado para que salga en el workspace). Podrias buscarme cual seria la manera de referenciar al espacio de memoria de Ozone para guardar y obtener información?"

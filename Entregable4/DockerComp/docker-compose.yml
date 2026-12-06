@@ -1,0 +1,176 @@
+x-spark-common: &spark-common
+  build:
+    context: .
+    dockerfile: Dockerfile.spark
+    args:
+      SPARK_VERSION: ${SPARK_VERSION:-3.5.7}
+  image: spark-lab:${SPARK_VERSION:-3.5.7}
+  init: true
+  mem_limit: 2g
+  cpus: 1.0
+  working_dir: /workspace
+  volumes:
+    - ${SPARK_PROJECT_DIR:-/home/cayde/Documentos/SistemasActuales/Proyectos/Entregables/Entregable4/DockerComp}:/workspace
+
+x-ozone-env: &ozone-env
+  OZONE-SITE.XML_ozone.metadata.dirs: /data/metadata
+  OZONE-SITE.XML_ozone.om.address: om
+  OZONE-SITE.XML_ozone.om.http-address: om:9874
+  OZONE-SITE.XML_ozone.scm.names: scm
+  OZONE-SITE.XML_ozone.scm.block.client.address: scm
+  OZONE-SITE.XML_ozone.scm.client.address: scm
+  OZONE-SITE.XML_ozone.scm.datanode.id.dir: /data
+  OZONE-SITE.XML_ozone.recon.address: recon:9891
+  OZONE-SITE.XML_ozone.recon.db.dir: /data/metadata/recon
+  OZONE-SITE.XML_ozone.replication: "3"
+  OZONE-SITE.XML_hdds.datanode.dir: /data/hdds
+  no_proxy: om,recon,scm,localhost,127.0.0.1
+
+services:
+  scm:
+    image: apache/ozone:1.4.1
+    hostname: scm
+    container_name: ozone-scm
+    ports:
+      - "9876:9876"
+    volumes:
+      - scm_data:/data
+    command: ["ozone", "scm"]
+    environment:
+      <<: *ozone-env
+      ENSURE_SCM_INITIALIZED: /data/metadata/scm/current/VERSION
+
+  om:
+    image: apache/ozone:1.4.1
+    hostname: om
+    container_name: ozone-om
+    ports:
+      - "9874:9874"
+    volumes:
+      - om_data:/data
+    command: ["ozone", "om"]
+    environment:
+      <<: *ozone-env
+      ENSURE_OM_INITIALIZED: /data/metadata/om/current/VERSION
+      WAITFOR: scm:9876
+      CORE-SITE.XML_fs.defaultFS: ofs://om
+      CORE-SITE.XML_hadoop.proxyuser.hadoop.hosts: "*"
+      CORE-SITE.XML_hadoop.proxyuser.hadoop.groups: "*"
+    depends_on:
+      - scm
+
+  recon:
+    image: apache/ozone:1.4.1
+    hostname: recon
+    container_name: ozone-recon
+    ports:
+      - "9888:9888"
+    volumes:
+      - recon_data:/data
+    command: ["ozone", "recon"]
+    environment:
+      <<: *ozone-env
+    depends_on:
+      - scm
+      - om
+
+  datanode1:
+    image: apache/ozone:1.4.1
+    ports:
+      - "9862"
+    command: ["ozone", "datanode"]
+    environment:
+      <<: *ozone-env
+    depends_on:
+      - scm
+      - om
+
+  datanode2:
+    image: apache/ozone:1.4.1
+    ports:
+      - "9863"
+    command: ["ozone", "datanode"]
+    environment:
+      <<: *ozone-env
+    depends_on:
+      - scm
+      - om
+
+  datanode3:
+    image: apache/ozone:1.4.1
+    ports:
+      - "9864"
+    command: ["ozone", "datanode"]
+    environment:
+      <<: *ozone-env
+    depends_on:
+      - scm
+      - om
+
+
+  # Coordinator. The master container can also be used as an interactive client.
+  master:
+    <<: *spark-common
+    hostname: master
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.master.Master
+      - --host
+      - master
+      - --port
+      - "7077"
+      - --webui-port
+      - "8080"
+    ports:
+      - "7077:7077"
+      - "8080:8080"
+      - "9090:4040"
+
+  # Each worker is a separate Spark node; add another service to grow the cluster.
+  worker1:
+    <<: *spark-common
+    hostname: worker1
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --host
+      - worker1
+      - spark://master:7077
+    depends_on:
+      - master
+
+  worker2:
+    <<: *spark-common
+    hostname: worker2
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --host
+      - worker2
+      - spark://master:7077
+    depends_on:
+      - master
+
+  notebook:
+    <<: *spark-common
+    hostname: notebook
+    command:
+      - jupyter-notebook
+      - --ip=0.0.0.0
+      - --port=8888
+      - --no-browser
+      - --allow-root
+    ports:
+      - "8888:8888"
+    depends_on:
+      - master
+
+networks:
+  default:
+    name: ozone-spark-net
+    external: true
+
+volumes:
+  scm_data:
+  om_data:
+  recon_data:

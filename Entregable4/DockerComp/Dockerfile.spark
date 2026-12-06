@@ -1,0 +1,34 @@
+FROM ubuntu:24.04
+
+ARG SPARK_VERSION=3.5.7
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates \
+        openjdk-17-jdk-headless \
+        nano \
+        python3 \
+        wget \
+        jupyter-notebook \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN wget -q "https://archive.apache.org/dist/spark/spark-${SPARK_VERSION}/spark-${SPARK_VERSION}-bin-hadoop3.tgz" \
+        -O /tmp/spark.tgz \
+    && mkdir -p /opt/spark \
+    && tar -xzf /tmp/spark.tgz --strip-components=1 -C /opt/spark \
+    && ln -s /opt/spark/python/lib/py4j-*-src.zip /opt/spark/python/lib/py4j.zip \
+    && rm /tmp/spark.tgz
+
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ENV SPARK_HOME=/opt/spark
+ENV PATH="${SPARK_HOME}/bin:${SPARK_HOME}/sbin:${PATH}"
+ENV PYTHONPATH="${SPARK_HOME}/python/lib/pyspark.zip:${SPARK_HOME}/python/lib/py4j.zip"
+
+COPY ./jars/ozone-filesystem-hadoop3-client-1.4.1.jar /opt/spark/jars/
+
+COPY ./conf/core-site.xml /opt/spark/conf/core-site.xml
+COPY ./conf/ozone-site.xml /opt/spark/conf/ozone-site.xml
+
+WORKDIR /workspace
