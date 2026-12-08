@@ -1,0 +1,35 @@
+Haciendo una comparativa de los tiempos, parece que el factor que más influyo en los resultados ha sido la distribución. Aunque al volver a ejecutar HistogramSesgado me dio valores muy similares a los demas es probable que ocurra porque se guardan algunos de los calculos realizados. Todas las pruebas se han realizado con 100000 muestras y rango 10. No se han encontrado diferencias entre bin = 4 y bin = 8. La version secuencial sigue siendo la mejor opción, si utilizara más nucleos en la virtual box tal vez mejoraria el rendimiento del paralelo o en casos con cantidades más grandes podria notarse menos la diferencia entre secuencial y paralelo pero probando con 10.000.000 sigue existiendo una diferencia considerable entre ambos tiempos.
+
+HistogramSesgado
+
+Bins: 4
+So, Bins 0.0 - 2.5; 2.5 - 5.0; 5.0 - 7.5; 7.5 - 10.0; 
+Bins Counts: [90029, 3336, 3359, 3276]
+Cummulative Histogram: [90029, 93365, 96724, 100000]
+Parallel histogram time: 10.1239 ms
+
+Histogram
+
+Default concurrency 3
+Bins: 4
+So, Bins 0.0 - 2.5; 2.5 - 5.0; 5.0 - 7.5; 7.5 - 10.0; 
+Bins Counts: [30192, 20016, 29943, 19849]
+Cummulative Histogram: [30192, 50208, 80151, 100000]
+Parallel histogram time: 7.99963 ms
+
+Histogram (bin = 8)
+
+Default concurrency 3
+Bins: 8
+So, Bins 0.0 - 1.2; 1.2 - 2.5; 2.5 - 3.8; 3.8 - 5.0; 5.0 - 6.2; 6.2 - 7.5; 7.5 - 8.8; 8.8 - 10.0; 
+Bins Counts: [20202, 9990, 9842, 10174, 19989, 9954, 9891, 9958]
+Cummulative Histogram: [20202, 30192, 40034, 50208, 70197, 80151, 90042, 100000]
+Parallel histogram time: 7.86576 ms
+
+Secuencial
+
+Bins: 4
+So, Bins 0.0 - 2.5; 2.5 - 5.0; 5.0 - 7.5; 7.5 - 10.0; 
+Bins Counts: [30192, 20016, 29943, 19849]
+Cummulative Histogram: [30192, 50208, 80151, 100000]
+Sequential histogram time: 0.858269 ms
